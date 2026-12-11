@@ -35,7 +35,9 @@ export default function ModelPlayground({ searchParams }) {
     handleRemoveImage,
     handleSendMessage,
     handleClearConversations,
-    handleOutputModeChange
+    handleOutputModeChange,
+    handleHarnessChange,
+    harness
   } = useModelPlayground(projectId, modelId);
 
   const availableModels = useAtomValue(modelConfigListAtom);
@@ -66,6 +68,8 @@ export default function ModelPlayground({ searchParams }) {
           conversations={conversations}
           outputMode={outputMode}
           handleOutputModeChange={handleOutputModeChange}
+          harness={harness}
+          handleHarnessChange={handleHarnessChange}
         />
 
         <ChatArea

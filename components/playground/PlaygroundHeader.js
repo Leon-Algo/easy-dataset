@@ -15,21 +15,49 @@ const PlaygroundHeader = ({
   handleClearConversations,
   conversations,
   outputMode,
-  handleOutputModeChange
+  handleOutputModeChange,
+  harness,
+  handleHarnessChange
 }) => {
   const theme = useTheme();
   const styles = playgroundStyles(theme);
   const { t } = useTranslation();
+
+  // 与评测任务弹窗一致的执行环境选项（缺省 agentscope 在 hook 中）
+  const HARNESS_OPTIONS = [
+    { value: 'direct', label: '直连（ED 默认单轮）' },
+    { value: 'agentscope', label: 'AgentScope ReAct（PMS 工具链）' },
+    { value: 'opencode', label: 'OpenCode（沙箱 coding agent）' },
+    { value: 'pi', label: 'pi coding agent（沙箱）' }
+  ];
 
   const isClearDisabled = selectedModels.length === 0 || Object.values(conversations).every(conv => conv.length === 0);
 
   return (
     <>
       <Grid container spacing={2} sx={styles.controlsContainer}>
-        <Grid item xs={12} md={6}>
+        <Grid item xs={12} md={5}>
           <ModelSelector models={availableModels} selectedModels={selectedModels} onChange={handleModelSelection} />
         </Grid>
         <Grid item xs={12} md={3}>
+          <FormControl fullWidth>
+            <InputLabel id="pg-harness-label">{t('evalTasks.selectHarness', { defaultValue: '执行环境' })}</InputLabel>
+            <Select
+              labelId="pg-harness-label"
+              id="pg-harness-select"
+              value={harness}
+              label={t('evalTasks.selectHarness', { defaultValue: '执行环境' })}
+              onChange={handleHarnessChange}
+            >
+              {HARNESS_OPTIONS.map(opt => (
+                <MenuItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Grid>
+        <Grid item xs={12} md={2}>
           <FormControl fullWidth>
             <InputLabel id="output-mode-label">{t('playground.outputMode')}</InputLabel>
             <Select
@@ -44,7 +72,7 @@ const PlaygroundHeader = ({
             </Select>
           </FormControl>
         </Grid>
-        <Grid item xs={12} md={3}>
+        <Grid item xs={12} md={2}>
           <Button
             variant="outlined"
             color="error"
@@ -52,6 +80,7 @@ const PlaygroundHeader = ({
             onClick={handleClearConversations}
             disabled={isClearDisabled}
             sx={styles.clearButton}
+            fullWidth
           >
             {t('playground.clearConversation')}
           </Button>

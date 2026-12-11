@@ -4,6 +4,8 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import PsychologyIcon from '@mui/icons-material/Psychology';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -157,33 +159,51 @@ export default function ChatMessage({ message, modelName }) {
             </Box>
           )}
 
-          {/* 回答内容 */}
-          <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
-            {typeof message.content === 'string' ? (
-              <>
-                {message.content}
-                {message.isStreaming && <span className="blinking-cursor">|</span>}
-              </>
-            ) : (
-              // 如果是数组类型（用于视觉模型的响应）
-              <>
-                {Array.isArray(message.content) &&
-                  message.content.map((item, i) => {
-                    if (item.type === 'text') {
-                      return <span key={i}>{item.text}</span>;
-                    } else if (item.type === 'image_url') {
-                      return (
-                        <Box key={i} sx={{ mt: 1, mb: 1 }}>
-                          <img src={item.image_url.url} alt="图片" style={{ maxWidth: '100%', borderRadius: '4px' }} />
-                        </Box>
-                      );
-                    }
-                    return null;
-                  })}
-                {message.isStreaming && <span className="blinking-cursor">|</span>}
-              </>
-            )}
-          </Typography>
+          {/* 回答内容：完整回答按 Markdown 渲染（表格/代码块）；流式过程保持纯文本 */}
+          {typeof message.content === 'string' && !message.isStreaming ? (
+            <Box
+              sx={{
+                fontSize: '1rem',
+                lineHeight: 1.6,
+                '& p': { my: 0.5 },
+                '& table': { borderCollapse: 'collapse', my: 1, display: 'block', maxWidth: '100%', overflowX: 'auto' },
+                '& th, & td': { border: `1px solid ${theme.palette.divider}`, px: 1, py: 0.5, textAlign: 'left' },
+                '& th': { fontWeight: 600, bgcolor: theme.palette.action.hover },
+                '& code': { bgcolor: theme.palette.action.hover, px: 0.5, borderRadius: 0.5, fontSize: '0.875em' },
+                '& pre': { bgcolor: theme.palette.action.hover, p: 1, borderRadius: 1, overflowX: 'auto' },
+                '& ul, & ol': { my: 0.5, pl: 3 }
+              }}
+            >
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+            </Box>
+          ) : (
+            <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
+              {typeof message.content === 'string' ? (
+                <>
+                  {message.content}
+                  {message.isStreaming && <span className="blinking-cursor">|</span>}
+                </>
+              ) : (
+                // 如果是数组类型（用于视觉模型的响应）
+                <>
+                  {Array.isArray(message.content) &&
+                    message.content.map((item, i) => {
+                      if (item.type === 'text') {
+                        return <span key={i}>{item.text}</span>;
+                      } else if (item.type === 'image_url') {
+                        return (
+                          <Box key={i} sx={{ mt: 1, mb: 1 }}>
+                            <img src={item.image_url.url} alt="图片" style={{ maxWidth: '100%', borderRadius: '4px' }} />
+                          </Box>
+                        );
+                      }
+                      return null;
+                    })}
+                  {message.isStreaming && <span className="blinking-cursor">|</span>}
+                </>
+              )}
+            </Typography>
+          )}
         </Paper>
       </Box>
     );

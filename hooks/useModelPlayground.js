@@ -13,6 +13,8 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
   const [error, setError] = useState(null);
   const [outputMode, setOutputMode] = useState('normal'); // 'normal' 或 'streaming'
   const [uploadedImage, setUploadedImage] = useState(null); // 存储上传的图片Base64
+  // 执行环境（harness）：默认 agentscope（与评测任务弹窗一致）；direct=直连聊天，其余经 lab 网关
+  const [harness, setHarness] = useState('agentscope');
 
   const availableModels = useAtomValue(modelConfigListAtom);
 
@@ -75,6 +77,11 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     setOutputMode(event.target.value);
   };
 
+  // 处理执行环境切换
+  const handleHarnessChange = event => {
+    setHarness(event.target.value);
+  };
+
   // 发送消息给所有选中的模型
   const handleSendMessage = async () => {
     if (!userInput.trim() || Object.values(loading).some(value => value) || selectedModels.length === 0) return;
@@ -86,6 +93,13 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     // 获取图片（如果有的话）
     const image = uploadedImage;
     setUploadedImage(null); // 清除图片
+
+    // 执行环境模式暂不支持图片输入（网关只收文本题面）
+    if (harness !== 'direct' && image) {
+      setError('执行环境模式暂不支持图片输入，请切回「直连」再发图片');
+      setUploadedImage(image); // 保留图片供切回直连后发送
+      return;
+    }
 
     // 更新所有选中模型的对话
     const updatedConversations = { ...conversations };
@@ -164,7 +178,39 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
         }
 
         // 根据输出模式选择不同的处理方式
-        if (outputMode === 'streaming') {
+        if (harness !== 'direct') {
+          // 执行环境模式：每条消息独立经 lab 网关执行（Agent 自主用工具，不携带历史上下文，非流式）
+          const lastUserMsg = requestMessages[requestMessages.length - 1];
+          if (!lastUserMsg || typeof lastUserMsg.content !== 'string') {
+            throw new Error('执行环境模式仅支持文本输入');
+          }
+          const response = await fetch(`/api/projects/${projectId}/playground/agent-run`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ model, message: lastUserMsg.content, harness })
+          });
+          const data = await response.json().catch(() => ({}));
+
+          setConversations(prev => {
+            const modelConversation = [...(prev[modelId] || [])];
+            if (response.ok) {
+              // 只呈现答案本身；执行环境/耗时/transcript 在服务端存档备查
+              return {
+                ...prev,
+                [modelId]: [
+                  ...modelConversation,
+                  { role: 'assistant', content: data.response || '', thinking: '', showThinking: false }
+                ]
+              };
+            }
+            return {
+              ...prev,
+              [modelId]: [...modelConversation, { role: 'error', content: `错误: ${data.error || '请求失败'}` }]
+            };
+          });
+        } else if (outputMode === 'streaming') {
           // 流式输出处理
           // 先添加一个空的助手回复，用于后续流式更新
           setConversations(prev => {
@@ -401,6 +447,8 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     handleSendMessage,
     handleClearConversations,
     handleOutputModeChange,
+    handleHarnessChange,
+    harness,
     getModelName
   };
 }
