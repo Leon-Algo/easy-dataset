@@ -29,6 +29,14 @@ import { useEffect } from 'react';
 export default function CreateEvalTaskDialog({ open, onClose, projectId, onSuccess }) {
   const { t, i18n } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
+  // 执行环境（harness）：默认 agentscope（当前 PMS 评测环境）；direct=直连单轮，其余经 lab 网关
+  const [harness, setHarness] = useState('agentscope');
+  const HARNESS_OPTIONS = [
+    { value: 'direct', label: '直连（ED 默认单轮）' },
+    { value: 'agentscope', label: 'AgentScope ReAct（PMS 工具链）' },
+    { value: 'opencode', label: 'OpenCode（沙箱 coding agent）' },
+    { value: 'pi', label: 'pi coding agent（沙箱）' }
+  ];
 
   const {
     models,
@@ -176,6 +184,7 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
           judgeProviderId, // 分开传递
           evalDatasetIds: ids,
           language: i18n.language,
+          harness, // 执行环境：direct/agentscope/opencode/pi
           customScoreAnchors: Object.keys(customScoreAnchors).length > 0 ? customScoreAnchors : undefined
         })
       });
@@ -224,6 +233,27 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
             onSelectionChange={handleModelSelectionChange}
             error={selectedModels.length === 0 && error}
           />
+
+          {/* 选择执行环境（harness） */}
+          <FormControl fullWidth sx={{ mt: 2, mb: 1 }}>
+            <InputLabel>{t('evalTasks.selectHarness', { defaultValue: '执行环境' })}</InputLabel>
+            <Select
+              value={harness}
+              onChange={event => setHarness(event.target.value)}
+              label={t('evalTasks.selectHarness', { defaultValue: '执行环境' })}
+            >
+              {HARNESS_OPTIONS.map(opt => (
+                <MenuItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </Select>
+            <FormHelperText>
+              {t('evalTasks.selectHarnessHint', {
+                defaultValue: '直连=ED 默认单轮问答；其余执行环境经独立网关运行，只处理题面内容'
+              })}
+            </FormHelperText>
+          </FormControl>
 
           <Divider sx={{ my: 2 }} />
 

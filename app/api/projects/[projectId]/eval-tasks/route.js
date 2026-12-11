@@ -89,7 +89,9 @@ export async function POST(request, { params }) {
       judgeProviderId, // Judge provider ID
       language = 'zh-CN',
       filterOptions = {}, // Filter options (for display)
-      customScoreAnchors = null // Custom score anchors for subjective grading
+      customScoreAnchors = null, // Custom score anchors for subjective grading
+      allowSelfJudge = false, // 显式自评开关：仅限模型实验项目（虚构卷判官自评实验）
+      harness = 'agentscope' // 执行环境：缺省=agentscope（当前 PMS 评测环境）；显式 direct=直连单轮
     } = data;
 
     // Validate required fields
@@ -123,7 +125,11 @@ export async function POST(request, { params }) {
     }
 
     // Judge model must not be the same as any test model
-    if (judgeModelId && judgeProviderId) {
+    // 例外：显式 allowSelfJudge=true 且仅限模型实验项目（虚构卷自评实验），其余一律维持原规则
+    const SELF_JUDGE_ALLOWED_PROJECT = 'TXFiTqDdnG-g';
+    const HARNESS_OPTIONS = ['direct', 'agentscope', 'opencode', 'pi'];
+    const selfJudgeAllowed = allowSelfJudge === true && projectId === SELF_JUDGE_ALLOWED_PROJECT;
+    if (judgeModelId && judgeProviderId && !selfJudgeAllowed) {
       const judgeModel = { modelId: judgeModelId, providerId: judgeProviderId };
       const isJudgeInTestModels = models.some(
         m => m.modelId === judgeModel.modelId && m.providerId === judgeModel.providerId
@@ -166,6 +172,8 @@ export async function POST(request, { params }) {
         judgeProviderId: judgeProviderId || null,
         filterOptions,
         hasSubjectiveQuestions,
+        allowSelfJudge: selfJudgeAllowed, // 落库留痕：本任务是否启用判官自评
+        harness: HARNESS_OPTIONS.includes(harness) ? harness : 'direct',
         customScoreAnchors: customScoreAnchors || null // Store custom score anchors
       };
 
